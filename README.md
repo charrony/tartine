@@ -58,7 +58,7 @@ ssh-keygen -t ed25519 -a 100 -f ~/.ssh/id_ed25519_tartine -C tartine
 echo 'source ~/tartine/zsh/tartine.zsh' >> ~/.zshrc
 ```
 
-Copiez ensuite le contenu de [`ssh/config.example`](ssh/config.example) **en tête** de `~/.ssh/config`, puis ouvrez un nouveau terminal.
+Copiez ensuite le contenu de [`ssh/config.example`](ssh/config.example) **en tête** de `~/.ssh/config`, puis ouvrez un nouveau terminal. C'est ce bloc qui fixe la clé utilisée (`IdentityFile`) : si la vôtre porte un autre nom, changez-la là, et nulle part ailleurs.
 
 **3. Côté Mac, recommandé :** FileVault activé (les VM contiendront du code et des accès clients), `~/.tart` exclu de Time Machine (sinon les sauvegardes gardent des copies des VM), et un profil de navigateur dédié au dev.
 
@@ -84,10 +84,13 @@ Le script [`provision.sh`](provision.sh), lancé dans la VM via `tart exec` :
 
 - DNS public (celui du Mac est bloqué) ;
 - Debian à jour, mises à jour de sécurité automatiques ;
-- compte `agent` sans sudo, mot de passe public `admin` de l'image **verrouillé** ;
+- compte `agent` sans sudo ;
 - SSH par clé uniquement, sans transfert d'agent SSH ;
 - nouvelles clés d'hôte SSH et nouveau `machine-id`, pour que chaque VM soit unique ;
-- IPv6 coupé, en précaution supplémentaire.
+- IPv6 coupé, en précaution supplémentaire ;
+- alias `ll`, `la` et `l` activés dans le `.bashrc`.
+
+`tartine new` installe aussi les clés SSH des deux comptes, verrouille le mot de passe d'`admin`, et copie dans la VM la description de votre terminal (Ghostty, kitty, WezTerm… souvent inconnus de Debian).
 
 ## Réglages
 
@@ -99,7 +102,6 @@ Le script [`provision.sh`](provision.sh), lancé dans la VM via `tart exec` :
 | `TARTINE_TIMEZONE` | fuseau horaire, ex. `Europe/Paris` | UTC |
 | `TARTINE_LOCALES` | locales à générer, ex. `"fr_FR.UTF-8"` | aucune |
 | `TARTINE_DNS` | DNS publics de la VM | `9.9.9.9 1.1.1.1` |
-| `TARTINE_SSH_KEY` | clé SSH privée dédiée | `~/.ssh/id_ed25519_tartine` |
 | `TARTINE_ACCEPT_ENV` | variables transmissibles par SSH (garder `SendEnv` aligné) | `ANTHROPIC_API_KEY OPENAI_API_KEY` |
 | `TARTINE_IMAGE` | image de base | `ghcr.io/cirruslabs/debian:latest` |
 | `TARTINE_NET_OPTS` | options réseau de `tart run` (tableau zsh) | Softnet, Mac et `100.64.0.0/10` bloqués |
