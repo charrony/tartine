@@ -1,135 +1,85 @@
 #!/usr/bin/env bash
-# provision.sh : installe une VM Debian tartine. Lancé par vm-new, sous admin.
+# tartine : installation du socle d'une VM Debian.
+#
+# Lancé par « tartine new » via tart exec, sous le compte admin de l'image
+# Cirrus Labs. Ne fait que le socle : Debian à jour, sécurité, compte agent,
+# identité unique de la VM. Les outils (agents IA, Node, Salesforce, Azure…)
+# s'installent ensuite à la main : voir docs/recettes.md.
+#
+# Réglages, transmis par « tartine new » (valeurs par défaut entre parenthèses) :
+#   TARTINE_DNS         serveurs DNS publics      (9.9.9.9 1.1.1.1)
+#   TARTINE_TIMEZONE    fuseau horaire            (vide : UTC)
+#   TARTINE_LOCALES     locales à générer         (vide : aucune, ex. "fr_FR.UTF-8")
+#   TARTINE_ACCEPT_ENV  variables acceptées par SSH (ANTHROPIC_API_KEY OPENAI_API_KEY)
 set -euo pipefail
 
-TIMEZONE="Europe/Paris"
-PUBLIC_DNS="9.9.9.9 1.1.1.1"
-OPENCODE_INSTALL_URL="https://opencode.ai/install"   # URL du fork si besoin
+DNS="${TARTINE_DNS:-9.9.9.9 1.1.1.1}"
+TIMEZONE="${TARTINE_TIMEZONE:-}"
+LOCALES="${TARTINE_LOCALES:-}"
+ACCEPT_ENV="${TARTINE_ACCEPT_ENV:-ANTHROPIC_API_KEY OPENAI_API_KEY}"
 
 export DEBIAN_FRONTEND=noninteractive
-. /etc/os-release
-ARCH="$(dpkg --print-architecture)"
-log() { printf '\n\033[1m==> %s\033[0m\n' "$*"; }
+log() { printf '\n==> %s\n' "$*"; }
 
-# --- 1. Système à jour + paquets de base ----------------------------------
+# --- 1. DNS public, en premier ---------------------------------------------
+# Softnet bloque le Mac, donc aussi le DNS qu'il fournit par DHCP.
+log "DNS public : $DNS"
+sudo mkdir -p /etc/systemd/resolved.conf.d
+printf '[Resolve]\nDNS=%s\nDomains=~.\n' "$DNS" \
+  | sudo tee /etc/systemd/resolved.conf.d/10-tartine-dns.conf >/dev/null
+if systemctl is-active --quiet systemd-resolved; then
+  sudo systemctl restart systemd-resolved
+else
+  sudo rm -f /etc/resolv.conf
+  for ns in $DNS; do echo "nameserver $ns"; done | sudo tee /etc/resolv.conf >/dev/null
+fi
+
+# --- 2. Debian à jour + paquets du socle -----------------------------------
 log "Mise à jour de Debian"
 sudo -E apt-get update
-sudo -E apt-get -y full-upgrade
-sudo -E apt-get install -y \
-  ca-certificates curl gnupg git jq unzip zip build-essential htop \
-  python3 python3-venv default-jdk-headless \
-  unattended-upgrades apt-listchanges locales \
-  bubblewrap socat netcat-openbsd systemd-resolved ncurses-term
-
-# --- 2. Réseau : DNS public, pas d'IPv6 ----------------------------------
-# Fait tôt : une fois le Mac bloqué par Softnet, son DNS n'est plus joignable.
-log "DNS public et IPv6 désactivé"
-sudo mkdir -p /etc/systemd/resolved.conf.d
-printf '[Resolve]\nDNS=%s\nDomains=~.\n' "$PUBLIC_DNS" \
-  | sudo tee /etc/systemd/resolved.conf.d/10-public-dns.conf >/dev/null
+sudo -E apt-get install -y systemd-resolved
 sudo systemctl enable --now systemd-resolved
-sudo systemctl restart systemd-resolved
-printf '%s\n' 'net.ipv6.conf.all.disable_ipv6 = 1' 'net.ipv6.conf.default.disable_ipv6 = 1' \
-  | sudo tee /etc/sysctl.d/90-no-ipv6.conf >/dev/null
-sudo sysctl --system >/dev/null
+sudo -E apt-get -y full-upgrade
+# netcat-openbsd : tests d'isolation et tunnel SSH de tartine-proxy
+# ncurses-term   : descriptions des terminaux récents (Ghostty, kitty, WezTerm…)
+sudo -E apt-get install -y ca-certificates curl git netcat-openbsd ncurses-term unattended-upgrades
 
-# --- 3. Mises à jour de sécurité automatiques -----------------------------
+# --- 3. Mises à jour de sécurité automatiques ------------------------------
 log "Mises à jour de sécurité automatiques"
 echo 'unattended-upgrades unattended-upgrades/enable_auto_updates boolean true' \
   | sudo debconf-set-selections
 sudo dpkg-reconfigure -f noninteractive unattended-upgrades
 
-# --- 4. Fuseau horaire et locales ------------------------------------------
-log "Fuseau horaire et locales"
-sudo timedatectl set-timezone "$TIMEZONE"
-sudo sed -i -E 's/^# *(en_US.UTF-8 UTF-8)/\1/; s/^# *(fr_FR.UTF-8 UTF-8)/\1/' /etc/locale.gen
-sudo locale-gen
-sudo update-locale LANG=en_US.UTF-8
-
-# --- 5. Dépôts APT tiers (mis à jour par apt ensuite) ---------------------
-log "Dépôts NodeSource, GitHub CLI, Azure CLI"
-sudo install -m 0755 -d /etc/apt/keyrings
-
-# Node.js LTS : le script officiel NodeSource ajoute le dépôt de la LTS courante.
-curl -fsSL https://deb.nodesource.com/setup_lts.x | sudo -E bash -
-
-# GitHub CLI
-curl -fsSL https://cli.github.com/packages/githubcli-archive-keyring.gpg \
-  | sudo tee /etc/apt/keyrings/githubcli-archive-keyring.gpg >/dev/null
-sudo chmod go+r /etc/apt/keyrings/githubcli-archive-keyring.gpg
-echo "deb [arch=$ARCH signed-by=/etc/apt/keyrings/githubcli-archive-keyring.gpg] https://cli.github.com/packages stable main" \
-  | sudo tee /etc/apt/sources.list.d/github-cli.list >/dev/null
-
-# Azure CLI (dépôt Microsoft), limité au seul paquet azure-cli
-curl -fsSL https://packages.microsoft.com/keys/microsoft.asc \
-  | sudo gpg --dearmor --yes -o /etc/apt/keyrings/microsoft.gpg
-sudo chmod go+r /etc/apt/keyrings/microsoft.gpg
-echo "deb [arch=$ARCH signed-by=/etc/apt/keyrings/microsoft.gpg] https://packages.microsoft.com/repos/azure-cli/ $VERSION_CODENAME main" \
-  | sudo tee /etc/apt/sources.list.d/azure-cli.list >/dev/null
-sudo tee /etc/apt/preferences.d/99-microsoft >/dev/null <<'EOF'
-Package: *
-Pin: origin packages.microsoft.com
-Pin-Priority: 1
-
-Package: azure-cli
-Pin: origin packages.microsoft.com
-Pin-Priority: 500
-EOF
-
-if ! sudo apt-get update; then
-  echo "!! Dépôt Azure CLI indisponible pour $VERSION_CODENAME : retiré (voir le guide)."
-  sudo rm -f /etc/apt/sources.list.d/azure-cli.list
-  sudo apt-get update
+# --- 4. Fuseau horaire et locales (facultatifs) ----------------------------
+if [[ -n "$TIMEZONE" ]]; then
+  log "Fuseau horaire : $TIMEZONE"
+  sudo timedatectl set-timezone "$TIMEZONE"
 fi
-sudo -E apt-get install -y nodejs gh
-sudo -E apt-get install -y azure-cli \
-  || echo "!! azure-cli non installé pour $VERSION_CODENAME/$ARCH (voir le guide)."
+if [[ -n "$LOCALES" ]]; then
+  log "Locales : $LOCALES"
+  sudo -E apt-get install -y locales
+  for loc in $LOCALES; do
+    sudo sed -i -E "s/^# *(${loc//./\\.} UTF-8)/\\1/" /etc/locale.gen
+  done
+  sudo locale-gen
+fi
 
-# --- 6. Azure Developer CLI (installateur officiel) -----------------------
-log "Azure Developer CLI (azd)"
-curl -fsSL https://aka.ms/install-azd.sh | bash
+# --- 5. IPv6 coupé ------------------------------------------------------------
+# Précaution en plus : Softnet ne laisse déjà pas passer l'IPv6.
+log "IPv6 désactivé"
+printf '%s\n' 'net.ipv6.conf.all.disable_ipv6 = 1' 'net.ipv6.conf.default.disable_ipv6 = 1' \
+  | sudo tee /etc/sysctl.d/90-tartine-no-ipv6.conf >/dev/null
+sudo sysctl --system >/dev/null
 
-# --- 7. Compte agent (sans sudo, sans groupe docker) ----------------------
+# --- 6. Compte agent, sans sudo -------------------------------------------
 log "Compte agent"
-if ! id agent >/dev/null 2>&1; then
-  sudo adduser --disabled-password --gecos "" agent
-fi
+id agent >/dev/null 2>&1 || sudo adduser --disabled-password --gecos "" agent
 sudo install -d -m 700 -o agent -g agent /home/agent/.ssh
-sudo install -m 600 -o agent -g agent ~/.ssh/authorized_keys /home/agent/.ssh/authorized_keys
+sudo install -m 600 -o agent -g agent /home/admin/.ssh/authorized_keys /home/agent/.ssh/authorized_keys
 
-# --- 8. Script d'installation des outils de l'agent -----------------------
-# Les installateurs de Claude Code et d'OpenCode fonctionnent mal hors d'une vraie
-# session (pas de terminal, environnement minimal de tart exec). Ce script est
-# donc seulement déposé ici ; vm-new le lance ensuite dans une session SSH réelle
-# sous agent. Il peut être relancé plus tard pour réinstaller les outils.
-log "Dépôt du script d'installation des outils de l'agent"
-sudo install -d -m 755 /usr/local/share/tartine
-{
-  printf '#!/usr/bin/env bash\nOPENCODE_INSTALL_URL=%q\n' "$OPENCODE_INSTALL_URL"
-  cat <<'EOF'
-# agent-tools.sh : Claude Code, OpenCode, Salesforce CLI dans le compte courant.
-set -euo pipefail
-cd "$HOME"
-LINE='export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"'
-grep -qxF "$LINE" ~/.profile || echo "$LINE" >> ~/.profile
-export PATH="$HOME/.local/bin:$HOME/.npm-global/bin:$PATH"
-
-# npm global sans root : les paquets globaux vont dans ~/.npm-global
-npm config set prefix "$HOME/.npm-global"
-
-curl -fsSL https://claude.ai/install.sh | bash
-curl -fsSL "$OPENCODE_INSTALL_URL" | bash
-npm install -g @salesforce/cli
-
-echo
-claude --version
-sf --version
-echo "Ouvrez une nouvelle session pour que le PATH (dont OpenCode) soit à jour."
-EOF
-} | sudo tee /usr/local/share/tartine/agent-tools.sh >/dev/null
-sudo chmod 755 /usr/local/share/tartine/agent-tools.sh
-
-# --- 9. Durcissement SSH ----------------------------------------------------
+# --- 7. SSH durci ------------------------------------------------------------
+# sshd garde la PREMIÈRE valeur lue : le préfixe 01- passe avant les fichiers
+# fournis par l'image (ex. 50-cloud-init.conf avec PasswordAuthentication yes).
 log "Durcissement SSH"
 printf '%s\n' \
   'PasswordAuthentication no' \
@@ -137,22 +87,22 @@ printf '%s\n' \
   'PermitRootLogin no' \
   'AllowAgentForwarding no' \
   'X11Forwarding no' \
-  'AcceptEnv ANTHROPIC_API_KEY OPENAI_API_KEY' \
+  "AcceptEnv $ACCEPT_ENV" \
   | sudo tee /etc/ssh/sshd_config.d/01-tartine.conf >/dev/null
-# sshd garde la PREMIÈRE valeur lue : le préfixe 01- passe avant les fichiers
-# fournis par l'image (ex. 50-cloud-init.conf avec PasswordAuthentication yes).
 sudo sshd -t
-sudo sshd -T | grep -E '^(passwordauthentication|kbdinteractiveauthentication|permitrootlogin) '
-ls /etc/ssh/sshd_config.d/
+for setting in 'passwordauthentication no' 'kbdinteractiveauthentication no' 'permitrootlogin no'; do
+  sudo sshd -T | grep -qx "$setting" || { echo "!! sshd : « $setting » non appliqué" >&2; exit 1; }
+done
 
-# --- 10. Identité unique de la VM (en dernier) ----------------------------
-# Tous les clones de l'image partagent les mêmes clés d'hôte et le même
-# machine-id. Un machine-id commun peut donner la même IP DHCP à deux VM,
-# ce qui contourne le filtrage de Softnet.
+# --- 8. Identité unique de la VM (en dernier) --------------------------------
+# Tous les clones de l'image partagent les mêmes clés d'hôte SSH et le même
+# machine-id. Le client DHCP s'identifie avec ce dernier : deux VM peuvent alors
+# recevoir la même adresse IP.
 log "Nouvelles clés d'hôte SSH et nouveau machine-id"
 sudo rm -f /etc/ssh/ssh_host_*
 sudo ssh-keygen -A
 sudo rm -f /etc/machine-id /var/lib/dbus/machine-id
 sudo systemd-machine-id-setup
+if [[ -d /var/lib/dbus ]]; then sudo ln -sf /etc/machine-id /var/lib/dbus/machine-id; fi
 
-log "Provisioning terminé. vm-new va redémarrer la VM avec le Mac bloqué."
+log "Socle installé."

@@ -1,9 +1,12 @@
-Host tart-*
+# tartine : à placer EN TÊTE de ~/.ssh/config (avant tout bloc « Host * »).
+# Adaptez le chemin de tartine-proxy si le dépôt n'est pas cloné dans ~/tartine,
+# et la liste SendEnv si vous transmettez d'autres variables (voir TARTINE_ACCEPT_ENV).
+Host tartine-*
   User agent
-  ProxyCommand ~/.local/bin/tart-proxy %n
-  IdentityFile ~/.ssh/id_ed25519_tart
+  ProxyCommand ~/tartine/bin/tartine-proxy %n
+  IdentityFile ~/.ssh/id_ed25519_tartine
   IdentitiesOnly yes
-  UserKnownHostsFile ~/.ssh/known_hosts_tart
+  UserKnownHostsFile ~/.ssh/known_hosts_tartine
   StrictHostKeyChecking accept-new
   ForwardAgent no
   ForwardX11 no
