@@ -72,10 +72,9 @@ printf '%s\n' 'net.ipv6.conf.all.disable_ipv6 = 1' 'net.ipv6.conf.default.disabl
 sudo sysctl --system >/dev/null
 
 # --- 6. Compte agent, sans sudo -------------------------------------------
+# (Sa clé SSH est installée ensuite par « tartine new ».)
 log "Compte agent"
 id agent >/dev/null 2>&1 || sudo adduser --disabled-password --gecos "" agent
-sudo install -d -m 700 -o agent -g agent /home/agent/.ssh
-sudo install -m 600 -o agent -g agent /home/admin/.ssh/authorized_keys /home/agent/.ssh/authorized_keys
 
 # --- 7. SSH durci ------------------------------------------------------------
 # sshd garde la PREMIÈRE valeur lue : le préfixe 01- passe avant les fichiers
