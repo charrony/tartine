@@ -34,7 +34,7 @@ claude
 curl -fsSL https://opencode.ai/install | bash
 ```
 
-Pour un fork, utilisez son propre installateur. Si `opencode` ou `nano` affichent « Error opening terminal », votre terminal est inconnu de Debian : vérifiez que `ncurses-term` est installé (il fait partie du socle), ou copiez sa description depuis le Mac, par exemple `infocmp -x xterm-ghostty | ssh tartine-<vm> -- tic -x -`.
+Pour un fork, utilisez son propre installateur. Si `opencode` ou `nano` affichent « Error opening terminal », votre terminal est inconnu de la VM (`tartine new` copie celui utilisé lors de la création). Depuis ce terminal, sur le Mac : `infocmp -x "$TERM" | tart exec -i <vm> sudo tic -x -`.
 
 ## Node.js et npm
 
