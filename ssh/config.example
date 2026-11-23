@@ -1,0 +1,11 @@
+Host tart-*
+  User agent
+  ProxyCommand ~/.local/bin/tart-proxy %n
+  IdentityFile ~/.ssh/id_ed25519_tart
+  IdentitiesOnly yes
+  UserKnownHostsFile ~/.ssh/known_hosts_tart
+  StrictHostKeyChecking accept-new
+  ForwardAgent no
+  ForwardX11 no
+  ServerAliveInterval 30
+  SendEnv ANTHROPIC_API_KEY OPENAI_API_KEY

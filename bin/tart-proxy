@@ -1,0 +1,4 @@
+#!/bin/zsh
+# ProxyCommand SSH : "tart-<vm>" -> port 22 de la VM <vm>, via tart exec (vsock)
+name="${1#tart-}"
+exec /opt/homebrew/bin/tart exec -i "$name" nc 127.0.0.1 22
