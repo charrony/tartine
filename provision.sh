@@ -90,8 +90,11 @@ printf '%s\n' \
   "AcceptEnv $ACCEPT_ENV" \
   | sudo tee /etc/ssh/sshd_config.d/01-tartine.conf >/dev/null
 sudo sshd -t
+# Sortie capturée d'abord : avec pipefail, « sshd -T | grep -q » échoue à tort
+# (grep s'arrête au premier résultat, sshd reçoit SIGPIPE).
+effective="$(sudo sshd -T)"
 for setting in 'passwordauthentication no' 'kbdinteractiveauthentication no' 'permitrootlogin no'; do
-  sudo sshd -T | grep -qx "$setting" || { echo "!! sshd : « $setting » non appliqué" >&2; exit 1; }
+  grep -qx "$setting" <<<"$effective" || { echo "!! sshd : « $setting » non appliqué" >&2; exit 1; }
 done
 
 # --- 8. Identité unique de la VM (en dernier) --------------------------------
