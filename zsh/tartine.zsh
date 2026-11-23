@@ -136,19 +136,22 @@ _tartine_new() {
   _tartine_start "$name" || return
 
   # L'agent invité de Tart (tart exec) agit dans la VM sans réseau ni mot de passe.
-  print "\n1/3 Clé SSH"
+  print "\n1/4 Clé SSH du compte admin"
   local pubkey
   pubkey="$(<"$TARTINE_SSH_KEY.pub")"
   tart exec "$name" sh -c "umask 077; mkdir -p /home/admin/.ssh; grep -qxF '$pubkey' /home/admin/.ssh/authorized_keys 2>/dev/null || echo '$pubkey' >> /home/admin/.ssh/authorized_keys" || return
 
-  print "\n2/3 Verrouillage du mot de passe public d'admin (secours : tart exec)"
+  print "\n2/4 Verrouillage du mot de passe public d'admin (secours : tart exec)"
   tart exec "$name" sudo passwd -l admin || return
 
-  print "\n3/3 Installation du socle"
+  print "\n3/4 Installation du socle"
   tart exec -i "$name" env HOME=/home/admin \
     "TARTINE_DNS=$TARTINE_DNS" "TARTINE_TIMEZONE=$TARTINE_TIMEZONE" \
     "TARTINE_LOCALES=$TARTINE_LOCALES" "TARTINE_ACCEPT_ENV=$TARTINE_ACCEPT_ENV" \
     bash -s < "$provision" || return
+
+  print "\n4/4 Clé SSH du compte agent"
+  tart exec "$name" sudo -u agent sh -c "umask 077; mkdir -p /home/agent/.ssh; grep -qxF '$pubkey' /home/agent/.ssh/authorized_keys 2>/dev/null || echo '$pubkey' >> /home/agent/.ssh/authorized_keys" || return
 
   # Redémarrage : nouvelle identité (clés d'hôte, machine-id) prise en compte.
   tart stop "$name"
