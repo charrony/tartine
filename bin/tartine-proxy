@@ -1,0 +1,12 @@
+#!/bin/zsh
+# tartine-proxy : ProxyCommand SSH.
+# « tartine-<vm> » -> port 22 de la VM <vm>, via tart exec (vsock) : sans réseau,
+# donc compatible avec le blocage du Mac par Softnet.
+name="${1#tartine-}"
+tart_bin="${TARTINE_TART:-$(command -v tart)}"
+# VS Code / Cursor lancent SSH avec un PATH réduit : emplacements Homebrew usuels.
+for candidate in "$tart_bin" /opt/homebrew/bin/tart /usr/local/bin/tart; do
+  [[ -x "$candidate" ]] && exec "$candidate" exec -i "$name" nc 127.0.0.1 22
+done
+print -u2 "tartine-proxy : commande tart introuvable (variable TARTINE_TART pour l'indiquer)"
+exit 1
