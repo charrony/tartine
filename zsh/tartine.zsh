@@ -39,7 +39,7 @@ tartine() {
   case "$cmd" in
     new)     _tartine_new "$@" ;;
     start)   _tartine_start "$@" ;;
-    stop)    tart stop "${1:?Usage : tartine stop <vm>}" ;;
+    stop)    _tartine_stop "$@" ;;
     ssh)     _tartine_ssh "$@" ;;
     list)    tart list ;;
     backup)  _tartine_backup "$@" ;;
@@ -95,6 +95,14 @@ _tartine_start() {
   done
   print -u2 "$name : SSH ne répond pas après 2 min. Journal : $logfile"
   return 1
+}
+
+# Arrêt après écriture des données sur disque : sans « sync », les derniers
+# fichiers modifiés peuvent se retrouver vides si l'arrêt est brutal.
+_tartine_stop() {
+  local name="${1:?Usage : tartine stop <vm>}"
+  tart exec "$name" sync >/dev/null 2>&1
+  tart stop "$name"
 }
 
 _tartine_ssh() {
@@ -154,7 +162,7 @@ _tartine_new() {
   tart exec "$name" sudo -u agent sh -c "umask 077; mkdir -p /home/agent/.ssh; grep -qxF '$pubkey' /home/agent/.ssh/authorized_keys 2>/dev/null || echo '$pubkey' >> /home/agent/.ssh/authorized_keys" || return
 
   # Redémarrage : nouvelle identité (clés d'hôte, machine-id) prise en compte.
-  tart stop "$name"
+  _tartine_stop "$name"
   ssh-keygen -R "tartine-$name" -f "$TARTINE_KNOWN_HOSTS" >/dev/null 2>&1
   _tartine_start "$name" || return
   print "\nVM $name prête : ssh tartine-$name"
@@ -167,7 +175,7 @@ _tartine_backup() {
     print "La VM $name tourne. Un agent y travaille peut-être."
     read -q "?L'arrêter pour la sauvegarder ? [y/N] " || { print; return 1; }
     print
-    tart stop "$name" || return
+    _tartine_stop "$name" || return
   fi
   local backup="$name-backup-$(date +%Y%m%d-%H%M)"
   tart clone "$name" "$backup" || return
@@ -181,6 +189,6 @@ _tartine_destroy() {
   print -P "Suppression définitive de la VM %F{red}$name%f"
   read "reply?Tapez le nom exact pour confirmer : "
   [[ "$reply" == "$name" ]] || { print "Annulé."; return 1; }
-  tart stop "$name" 2>/dev/null
+  _tartine_stop "$name" 2>/dev/null
   tart delete "$name" && ssh-keygen -R "tartine-$name" -f "$TARTINE_KNOWN_HOSTS" >/dev/null 2>&1
 }
