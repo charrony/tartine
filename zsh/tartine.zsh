@@ -29,8 +29,9 @@ TARTINE_HOME="${TARTINE_HOME:-${${(%):-%x}:A:h:h}}"
 : "${TARTINE_ACCEPT_ENV:=ANTHROPIC_API_KEY OPENAI_API_KEY}"
 : "${TARTINE_LOG_DIR:=$HOME/Library/Logs/tartine}"
 # Softnet bloque par défaut les réseaux privés (réseau local) ; on bloque en plus
-# le Mac lui-même (@host) et la plage 100.64.0.0/10 (Tailscale, CGNAT).
-(( ${+TARTINE_NET_OPTS} )) || TARTINE_NET_OPTS=(--net-softnet --net-softnet-block=@host,100.64.0.0/10)
+# le Mac lui-même (@host), la plage 100.64.0.0/10 (Tailscale, CGNAT) et le
+# multicast 224.0.0.0/4 (coupe la fuite d'informations mDNS/Bonjour).
+(( ${+TARTINE_NET_OPTS} )) || TARTINE_NET_OPTS=(--net-softnet --net-softnet-block=@host,100.64.0.0/10,224.0.0.0/4)
 
 tartine() {
   local cmd="${1:-help}"

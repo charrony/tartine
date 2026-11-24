@@ -104,7 +104,7 @@ Le script [`provision.sh`](provision.sh), lancé dans la VM via `tart exec` :
 | `TARTINE_DNS` | DNS publics de la VM | `9.9.9.9 1.1.1.1` |
 | `TARTINE_ACCEPT_ENV` | variables transmissibles par SSH (garder `SendEnv` aligné) | `ANTHROPIC_API_KEY OPENAI_API_KEY` |
 | `TARTINE_IMAGE` | image de base | `ghcr.io/cirruslabs/debian:latest` |
-| `TARTINE_NET_OPTS` | options réseau de `tart run` (tableau zsh) | Softnet, Mac et `100.64.0.0/10` bloqués |
+| `TARTINE_NET_OPTS` | options réseau de `tart run` (tableau zsh) | Softnet ; Mac, `100.64.0.0/10` et multicast bloqués |
 
 Si votre Mac est en français, `TARTINE_LOCALES="fr_FR.UTF-8"` évite les avertissements « Setting locale failed » à la connexion.
 
@@ -134,7 +134,7 @@ Pour le réseau local, faites le **contrôle croisé** : la même commande `nc` 
 - **La même clé SSH ouvre `agent` et `admin`**, et `admin` équivaut à root dans la VM. Protégez cette clé par une passphrase.
 - **Presse-papiers (séquence de terminal OSC 52)** : un agent dans la VM peut écrire dans le presse-papiers du Mac en émettant une séquence OSC 52 sur son terminal — c'est le terminal du Mac qui l'exécute, pas un accès à la machine. L'écriture seule est possible (la lecture est refusée), donc pas d'exfiltration par ce biais ; le risque est qu'une commande piégée soit déposée dans le presse-papiers en espérant que vous la colliez. Parade, côté terminal : régler l'écriture du presse-papiers sur « demander » ou « refuser » (dans Ghostty, `clipboard-write = ask`). tartine ne peut pas l'empêcher depuis la VM.
 - **Autres canaux vers le Mac** : `tart exec` et la session SSH relaient votre terminal ; VS Code Remote-SSH ajoute le suivi des ports et l'ouverture d'URL dans le navigateur du Mac (désactivez `remote.autoForwardPorts` si inutile).
-- **mDNS / Bonjour** : le Mac répond aux requêtes multicast de la VM et lui révèle son nom, son modèle, sa version de macOS et ses adresses. C'est une fuite d'informations, sans accès (aucune connexion directe n'aboutit). Pour la fermer, ajoutez le multicast aux plages bloquées par Softnet (`TARTINE_NET_OPTS`).
+- **mDNS / Bonjour** : sans blocage, le Mac répond aux requêtes multicast de la VM et lui révèle son nom, son modèle, sa version de macOS et ses adresses — une fuite d'informations, sans accès. tartine bloque le multicast (`224.0.0.0/4`) par défaut, ce qui ferme ce bavardage.
 - **VPN** : un VPN client actif sur le Mac et ses plages d'adresses sont à tester avec votre configuration (voir ci-dessus).
 - **`SendEnv`** ne sert qu'avec une clé API. Avec un abonnement, le jeton de connexion est stocké dans la VM.
 - **Confiance dans l'hyperviseur** : tartine repose sur l'isolation de Tart et du framework de virtualisation d'Apple, comme il repose sur Softnet pour le réseau. Une faille de l'hyperviseur sort de son périmètre.
