@@ -1,4 +1,4 @@
-# tartine
+# 🍞 tartine
 
 **Isolation des agents IA dans une VM Debian via Tart, sur Mac**
 
