@@ -132,10 +132,13 @@ Pour le réseau local, faites le **contrôle croisé** : la même commande `nc` 
 - **Internet reste ouvert** dans la VM : un agent peut exfiltrer ce qu'il y lit. Une VM par client, des accès minimaux, et pas d'org ou de compte de production sans y réfléchir.
 - **Les jetons restent dans la VM** (logins OAuth, `~/.claude`, orgs Salesforce, `~/.azure`…) pendant toute la mission, lisibles par l'agent. Révoquez-les en fin de mission.
 - **La même clé SSH ouvre `agent` et `admin`**, et `admin` équivaut à root dans la VM. Protégez cette clé par une passphrase.
-- **Il reste des canaux vers le Mac** : `tart exec`, la session SSH (un terminal peut recevoir des séquences spéciales, comme l'écriture du presse-papiers via OSC 52), et VS Code Remote-SSH (suivi des ports, ouverture d'URL dans le navigateur du Mac). Désactivez `remote.autoForwardPorts` si vous n'en avez pas besoin.
+- **Presse-papiers (séquence de terminal OSC 52)** : un agent dans la VM peut écrire dans le presse-papiers du Mac en émettant une séquence OSC 52 sur son terminal — c'est le terminal du Mac qui l'exécute, pas un accès à la machine. L'écriture seule est possible (la lecture est refusée), donc pas d'exfiltration par ce biais ; le risque est qu'une commande piégée soit déposée dans le presse-papiers en espérant que vous la colliez. Parade, côté terminal : régler l'écriture du presse-papiers sur « demander » ou « refuser » (dans Ghostty, `clipboard-write = ask`). tartine ne peut pas l'empêcher depuis la VM.
+- **Autres canaux vers le Mac** : `tart exec` et la session SSH relaient votre terminal ; VS Code Remote-SSH ajoute le suivi des ports et l'ouverture d'URL dans le navigateur du Mac (désactivez `remote.autoForwardPorts` si inutile).
+- **mDNS / Bonjour** : le Mac répond aux requêtes multicast de la VM et lui révèle son nom, son modèle, sa version de macOS et ses adresses. C'est une fuite d'informations, sans accès (aucune connexion directe n'aboutit). Pour la fermer, ajoutez le multicast aux plages bloquées par Softnet (`TARTINE_NET_OPTS`).
 - **VPN** : un VPN client actif sur le Mac et ses plages d'adresses sont à tester avec votre configuration (voir ci-dessus).
 - **`SendEnv`** ne sert qu'avec une clé API. Avec un abonnement, le jeton de connexion est stocké dans la VM.
-- Ce montage n'a pas fait l'objet d'un audit de sécurité indépendant.
+- **Confiance dans l'hyperviseur** : tartine repose sur l'isolation de Tart et du framework de virtualisation d'Apple, comme il repose sur Softnet pour le réseau. Une faille de l'hyperviseur sort de son périmètre.
+- Ce montage n'a pas fait l'objet d'un audit de sécurité indépendant. L'isolation réseau a en revanche été éprouvée par un agent IA autonome (y compris avec les droits root dans la VM) qui n'a obtenu aucun accès au Mac ni au réseau local.
 
 ## Licence
 
