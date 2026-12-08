@@ -166,6 +166,7 @@ _tartine_new() {
   tart exec -i "$name" env HOME=/home/admin \
     "TARTINE_DNS=$TARTINE_DNS" "TARTINE_TIMEZONE=$TARTINE_TIMEZONE" \
     "TARTINE_LOCALES=$TARTINE_LOCALES" "TARTINE_ACCEPT_ENV=$TARTINE_ACCEPT_ENV" \
+    "TARTINE_NAME=$name" \
     bash -s < "$provision" || return
 
   print "\n4/5 Clé SSH du compte agent"

@@ -88,7 +88,8 @@ Le script [`provision.sh`](provision.sh), lancé dans la VM via `tart exec` :
 - SSH par clé uniquement, sans transfert d'agent SSH ;
 - nouvelles clés d'hôte SSH et nouveau `machine-id`, pour que chaque VM soit unique ;
 - IPv6 coupé, en précaution supplémentaire ;
-- alias `ll`, `la` et `l` activés dans le `.bashrc`.
+- alias `ll`, `la` et `l` activés dans le `.bashrc` ;
+- une bannière de connexion avec le nom de la VM (et une tartine).
 
 `tartine new` installe aussi les clés SSH des deux comptes, verrouille le mot de passe d'`admin`, et copie dans la VM la description de votre terminal (Ghostty, kitty, WezTerm… souvent inconnus de Debian).
 
