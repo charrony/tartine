@@ -11,12 +11,14 @@
 #   TARTINE_TIMEZONE    fuseau horaire            (vide : UTC)
 #   TARTINE_LOCALES     locales à générer         (vide : aucune, ex. "fr_FR.UTF-8")
 #   TARTINE_ACCEPT_ENV  variables acceptées par SSH (ANTHROPIC_API_KEY OPENAI_API_KEY)
+#   TARTINE_NAME        nom de la VM, affiché à la connexion (tartine)
 set -euo pipefail
 
 DNS="${TARTINE_DNS:-9.9.9.9 1.1.1.1}"
 TIMEZONE="${TARTINE_TIMEZONE:-}"
 LOCALES="${TARTINE_LOCALES:-}"
 ACCEPT_ENV="${TARTINE_ACCEPT_ENV:-ANTHROPIC_API_KEY OPENAI_API_KEY}"
+NAME="$(printf '%s' "${TARTINE_NAME:-tartine}" | tr -c 'A-Za-z0-9._-' '-')"
 
 export DEBIAN_FRONTEND=noninteractive
 log() { printf '\n==> %s\n' "$*"; }
@@ -106,7 +108,24 @@ for setting in 'passwordauthentication no' 'kbdinteractiveauthentication no' 'pe
   grep -qx "$setting" <<<"$effective" || { echo "!! sshd : « $setting » non appliqué" >&2; exit 1; }
 done
 
-# --- 8. Identité unique de la VM (en dernier) --------------------------------
+# --- 8. Bannière de connexion ------------------------------------------------
+# Remplace le texte légal par défaut de Debian (/etc/motd) : une tartine et le
+# nom de la VM, pour savoir d'un coup d'œil dans quelle VM client on se trouve.
+log "Bannière de connexion"
+cat <<'ART' | sed "s/@NAME@/$NAME/" | sudo tee /etc/motd >/dev/null
+
+        _.--~~~~~~--._
+     .-'  ~    ~    ~ '-.
+    /   ~    ~    ~    ~ \      tartine : @NAME@
+   |  ~    ~    ~    ~    |
+   |    ~    ~    ~    ~  |     VM isolée : l'agent travaille ici, pas sur le Mac.
+   |  ~    ~    ~    ~    |     agent = travail (sans sudo) / admin = maintenance
+   |    ~    ~    ~    ~  |
+   '----------------------'
+
+ART
+
+# --- 9. Identité unique de la VM (en dernier) --------------------------------
 # Tous les clones de l'image partagent les mêmes clés d'hôte SSH et le même
 # machine-id. Le client DHCP s'identifie avec ce dernier : deux VM peuvent alors
 # recevoir la même adresse IP.
