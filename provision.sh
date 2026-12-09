@@ -109,21 +109,38 @@ for setting in 'passwordauthentication no' 'kbdinteractiveauthentication no' 'pe
 done
 
 # --- 8. Bannière de connexion ------------------------------------------------
-# Remplace le texte légal par défaut de Debian (/etc/motd) : une tartine et le
+# Remplace le texte légal par défaut de Debian (/etc/motd) par une tartine et le
 # nom de la VM, pour savoir d'un coup d'œil dans quelle VM client on se trouve.
 log "Bannière de connexion"
-cat <<'ART' | sed "s/@NAME@/$NAME/" | sudo tee /etc/motd >/dev/null
-
-        _.--~~~~~~--._
-     .-'  ~    ~    ~ '-.
-    /   ~    ~    ~    ~ \      tartine : @NAME@
-   |  ~    ~    ~    ~    |
-   |    ~    ~    ~    ~  |     VM isolée : l'agent travaille ici, pas sur le Mac.
-   |  ~    ~    ~    ~    |     agent = travail (sans sudo) / admin = maintenance
-   |    ~    ~    ~    ~  |
-   '----------------------'
-
+ESC=$'\033'
+BREAD="${ESC}[38;5;215m"; BOLD="${ESC}[1m"; RESET="${ESC}[0m"
+ART_WIDTH=26
+label="tartine : $NAME"
+pad=$(( (ART_WIDTH - ${#label}) / 2 + 2 ))
+(( pad < 2 )) && pad=2
+{
+  echo
+  printf '%s' "$BREAD"
+  sed 's/^/  /' <<'ART'
+⠀⠀⠀⠀⠀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀⣀
+⠀⠀⢀⡴⠛⠉⠉⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠉⠉⠓⢦
+⠀⣰⠋⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠹⣦
+⢠⡏⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢹⣧
+⢸⡇⠀⠀⠀⠀⠀⣀⣀⠀⠀⠀⠀⠀⠀⠀⠀⣀⣀⠀⠀⠀⠀⠀⢸⡇
+⢸⣿⡀⠀⠀⠀⠘⠿⠟⠀⢀⡀⠀⢀⡀⠀⠻⠿⠇⠀⠀⠀⠀⣿⡇
+⠀⢿⣿⣦⠀⠀⠀⠀⠀⠀⠀⠛⠶⠾⠃⠀⠀⠀⠀⠀⠀⠀⣴⣿⠇
+⠀⠈⢿⣿⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⣿⠟⠁
+⠀⠀⠀⢹⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⡇
+⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⡇
+⠀⠀⠀⢸⡇⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⡇
+⠀⠀⠀⢸⡅⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⠀⢸⡇
+⠀⠀⠀⢸⣷⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣤⣾⡇
+⠀⠀⠀⠸⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⣿⡿⠇
+⠀⠀⠀⠀⠀⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉⠉
 ART
+  printf '%s\n' "$RESET"
+  printf '%*s%s\n\n' "$pad" "" "tartine : ${BOLD}${BREAD}${NAME}${RESET}"
+} | sudo tee /etc/motd >/dev/null
 
 # --- 9. Identité unique de la VM (en dernier) --------------------------------
 # Tous les clones de l'image partagent les mêmes clés d'hôte SSH et le même
