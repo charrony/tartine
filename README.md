@@ -4,7 +4,7 @@
 
 tartine crée sur un Mac Apple Silicon une VM Debian par client ou par projet, dans laquelle tournent les agents de code (Claude Code, OpenCode…), y compris en mode autonome. L'agent travaille librement dans sa VM, sans accès au Mac, au réseau local ni aux VM des autres clients. Les VM sont faites pour durer le temps d'une mission, et se mettent à jour comme une machine normale.
 
-Ce n'est qu'un assemblage d'outils existants : [Tart](https://tart.run) pour les VM, [Softnet](https://github.com/cirruslabs/softnet) pour l'isolation réseau, SSH, et quelques scripts.
+Ce n'est qu'un assemblage d'outils existants : [Tart](https://tart.run) pour les VM, [Softnet](https://github.com/cirruslabs/softnet) (publié dans le même tap que Tart) pour l'isolation réseau, SSH, et quelques scripts.
 
 ## Ce que ça protège, et ce que ça ne protège pas
 
@@ -32,13 +32,20 @@ Mac ── tart exec (vsock, sans réseau) ──► VM Debian « clientx »
 - Comme le Mac est bloqué, **SSH passe par `tart exec`**, un canal direct entre le Mac et la VM via l'agent invité de Tart, sans réseau.
 - Dans la VM : un compte **`agent`** sans sudo pour travailler, un compte **`admin`** (sudo) pour la maintenance, accessible uniquement par clé.
 
+## Prérequis
+
+- un Mac **Apple Silicon** (M1 ou plus récent) ;
+- **macOS 13 (Ventura) ou plus récent** ;
+- [Homebrew](https://brew.sh) **6.0 ou plus récent** (la commande `brew trust`, ci-dessous, en a besoin) ;
+- un terminal en `zsh` (le shell par défaut de macOS).
+
 ## Installation (une fois)
 
-**1. Tart et Softnet.** Tart est maintenu par OpenAI depuis 2026 :
+**1. Tart et Softnet.** Tart et Softnet sont maintenus par OpenAI depuis 2026, dans le tap Homebrew `openai/tools`. Softnet est une formule à part : installez bien les deux.
 
 ```zsh
 brew trust openai/tools
-brew install openai/tools/tart
+brew install openai/tools/tart openai/tools/softnet
 ```
 
 Softnet doit tourner en root. La méthode SUID, à **refaire après chaque `brew upgrade`** qui le met à jour :
@@ -139,7 +146,7 @@ Pour le réseau local, faites le **contrôle croisé** : la même commande `nc` 
 - **VPN** : un VPN client actif sur le Mac et ses plages d'adresses sont à tester avec votre configuration (voir ci-dessus).
 - **`SendEnv`** ne sert qu'avec une clé API. Avec un abonnement, le jeton de connexion est stocké dans la VM.
 - **Confiance dans l'hyperviseur** : tartine repose sur l'isolation de Tart et du framework de virtualisation d'Apple, comme il repose sur Softnet pour le réseau. Une faille de l'hyperviseur sort de son périmètre.
-- Ce montage n'a pas fait l'objet d'un audit de sécurité indépendant. L'isolation réseau a en revanche été éprouvée par un agent IA autonome (y compris avec les droits root dans la VM) qui n'a obtenu aucun accès au Mac ni au réseau local.
+- Ce montage n'a pas fait l'objet d'un audit de sécurité indépendant. L'isolation réseau a en revanche été éprouvée par un agent IA autonome (y compris avec les droits root dans la VM) qui n'a obtenu aucun accès au Mac ni au réseau local — un test ponctuel, mené à la main, pas un banc de test reproductible.
 
 ## Licence
 

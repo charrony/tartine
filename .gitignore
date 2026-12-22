@@ -1,0 +1,13 @@
+# macOS
+.DS_Store
+.AppleDouble
+.LSOverride
+
+# Fichiers de travail locaux (jamais versionnés)
+CHECKLIST.md
+escape-game/
+article/
+
+# Journaux et sauvegardes
+*.log
+*.bak
