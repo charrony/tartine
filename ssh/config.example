@@ -11,4 +11,10 @@ Host tartine-*
   ForwardAgent no
   ForwardX11 no
   ServerAliveInterval 30
+  # Contourne un bogue de tart exec (2.43) : les rafales de faux paquets de frappe
+  # qu'OpenSSH envoie pendant la saisie coupent le canal vsock en quelques secondes.
+  # Sans effet sur la sécurité : ce trafic ne quitte jamais la machine.
+  # (IgnoreUnknown : évite une erreur avec un OpenSSH antérieur à 9.5.)
+  IgnoreUnknown ObscureKeystrokeTiming
+  ObscureKeystrokeTiming no
   SendEnv ANTHROPIC_API_KEY OPENAI_API_KEY
